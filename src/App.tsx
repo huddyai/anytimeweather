@@ -4,9 +4,9 @@ import BusinessSection from './components/BusinessSection'
 import EarlyAccessForm from './components/EarlyAccessForm'
 import Footer from './components/Footer'
 import Header from './components/Header'
+import ForecastVsDecision from './components/ForecastVsDecision'
 import Hero from './components/Hero'
 import HowItWorks from './components/HowItWorks'
-import NotJustForecast from './components/NotJustForecast'
 import PricingTeaser from './components/PricingTeaser'
 import ReportsTeaser from './components/ReportsTeaser'
 import { ACTIVITIES, detectActivity, detectLocation } from './lib/activities'
@@ -39,14 +39,25 @@ export default function App() {
     [scrollToResult],
   )
 
-  /** Hero "Get My Weather Decision" handler — parses the free-text question. */
-  const handleSubmit = useCallback(() => {
-    const q = question.trim()
-    const activity = activeActivity ?? (q ? detectActivity(q) : 'general')
-    const loc = location.trim() || detectLocation(q) || 'Greenville, SC'
-    if (!location.trim()) setLocation(loc)
-    runDecision(activity, loc, q || `${ACTIVITIES[activity].shortName} in ${loc}`)
-  }, [question, location, activeActivity, runDecision])
+  /**
+   * Hero "Get my weather decision" handler. Parses the free-text question, or an
+   * explicit `override` prompt fired from a prompt card (which always detects
+   * intent fresh rather than honoring a previously-selected chip).
+   */
+  const handleSubmit = useCallback(
+    (override?: string) => {
+      const hasOverride = typeof override === 'string'
+      const q = (hasOverride ? override : question).trim()
+      const activity = hasOverride
+        ? detectActivity(q)
+        : activeActivity ?? (q ? detectActivity(q) : 'general')
+      const loc = location.trim() || detectLocation(q) || 'Greenville, SC'
+      if (!location.trim()) setLocation(loc)
+      if (hasOverride) setQuestion(override)
+      runDecision(activity, loc, q || `${ACTIVITIES[activity].shortName} in ${loc}`)
+    },
+    [question, location, activeActivity, runDecision],
+  )
 
   /** Chip / card "Try this" handler — templates a question and runs it. */
   const handleActivitySelect = useCallback(
@@ -85,18 +96,16 @@ export default function App() {
           location={location}
           question={question}
           loading={loading}
-          activeActivity={activeActivity}
           result={result}
           onLocationChange={setLocation}
           onQuestionChange={setQuestion}
-          onChipSelect={handleActivitySelect}
           onSubmit={handleSubmit}
           onReset={handleReset}
           resultRef={resultRef}
         />
 
         <HowItWorks />
-        <NotJustForecast />
+        <ForecastVsDecision />
         <ActivityCardsSection onTry={handleActivitySelect} />
         <BusinessSection onWaitlist={goToEarlyAccess} />
         <ReportsTeaser />
